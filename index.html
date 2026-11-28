@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10110f">
+<title>Streetwear Deal Tracker</title>
+<style>
+:root{--bg:#10110f;--panel:#1b1d19;--line:#34372f;--lime:#c8ff55;--text:#f4f5ef;--muted:#a3a79a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{padding:22px 17px 12px}
+.logo{color:var(--lime);font-weight:900;font-size:12px;letter-spacing:2px}
+h1{font-size:26px;margin:9px 0}
+h2{font-size:19px;margin:4px 0 14px}
+h3{font-size:16px;margin:0 0 8px}
+p{line-height:1.45}
+.muted{color:var(--muted);font-size:13px}
+main{max-width:650px;margin:auto;padding:0 14px 100px}
+.panel,.offer,.notice{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}
+label{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}
+input,select{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#12130f;color:white;font-size:15px}
+button,.btn{border:0;border-radius:10px;padding:12px 14px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.primary{background:var(--lime);color:#171910}
+.secondary{background:#30332d;color:white}
+.danger{background:#492b2b;color:white}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button,.actions a{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#191a17;border-top:1px solid var(--line);padding:9px 4px calc(9px + env(safe-area-inset-bottom));z-index:5}
+nav button{background:transparent;color:var(--muted);font-size:12px}
+nav button.active{color:var(--lime)}
+.page{display:none}.page.active{display:block}
+.pill{display:inline-block;background:#30332d;border-radius:20px;padding:5px 9px;font-size:11px;margin:3px}
+.price{font-size:22px;color:var(--lime);font-weight:bold}
+.empty{text-align:center;padding:18px 8px;color:var(--muted);font-size:13px}
+.notice.unread{border-left:4px solid var(--lime)}
+.checkrow{display:flex;gap:8px;align-items:center;font-size:13px}
+.checkrow input{width:auto}
+a{color:var(--lime)}
+button:focus,input:focus,select:focus{outline:2px solid var(--lime);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">SDT / STREETWEAR INTELLIGENCE</div>
+<h1>Streetwear Deal Tracker</h1>
+<p class="muted">Tes recherches streetwear au même endroit.</p>
+</header>
+
+<main>
+<section id="home" class="page active">
+<div class="panel">
+<h2>Nouvelle recherche</h2>
+<form id="searchForm">
+<label for="name">Nom de la recherche</label>
+<input id="name" placeholder="Pull Nike taille M" required>
+<label for="keywords">Mots-clés séparés par des virgules</label>
+<input id="keywords" placeholder="pull, sweatshirt" required>
+<label for="brand">Marque</label>
+<input id="brand" placeholder="Nike">
+<label for="size">Taille</label>
+<input id="size" placeholder="M">
+<label for="condition">État minimum</label>
+<select id="condition">
+<option value="">Tous les états</option>
+<option value="tresbon">Très bon état ou mieux</option>
+<option value="neuf">Neuf uniquement</option>
+</select>
+<label for="budget">Budget maximum total (€)</label>
+<input id="budget" type="number" min="0" step="0.5" placeholder="20">
+<label for="exclude">Mots à exclure</label>
+<input id="exclude" placeholder="enfant, imitation">
+<label class="checkrow"><input id="strict" type="checkbox"> Tous les mots-clés sont obligatoires</label>
+<button class="primary" type="submit" style="width:100%;margin-top:15px">Enregistrer la recherche</button>
+</form>
+</div>
+
+<div class="panel">
+<h2>Mes recherches <span id="searchCount" class="muted"></span></h2>
+<div id="searchList"></div>
+</div>
+
+<div class="panel" id="resultsPanel">
+<h2>Offres correspondantes</h2>
+<p id="sourceStatus" class="muted">Aucune source d'annonces connectée.</p>
+<div id="offerList"><p class="empty">Choisis une recherche puis appuie sur « Voir les offres ».</p></div>
+<div class="actions">
+<button class="secondary" onclick="refreshOffers()">Actualiser</button>
+<button class="secondary" onclick="showAllOffers()">Tout afficher</button>
+</div>
+</div>
+</section>
+
+<section id="notifications" class="page">
+<div class="panel">
+<h2>Notifications <span id="badge" class="muted"></span></h2>
+<p class="muted">Nouvelles annonces et baisses de prix.</p>
+<div class="actions">
+<button class="secondary" onclick="markAllRead()">Tout marquer comme lu</button>
+<button class="secondary" onclick="clearNotifications()">Effacer l'historique</button>
+</div>
+<div id="notificationList"></div>
+</div>
+</section>
+
+<section id="profile" class="page">
+<div class="panel">
+<h2>Mon profil</h2>
+<label for="username">Pseudo</label>
+<input id="username" placeholder="Mon pseudo">
+<label for="defaultBudget">Budget habituel (€)</label>
+<input id="defaultBudget" type="number" min="0" placeholder="50">
+<button class="primary" onclick="saveProfile()" style="width:100%;margin-top:14px">Enregistrer le profil</button>
+</div>
+<div class="panel">
+<h2>Mon activité</h2>
+<p id="stats" class="muted"></p>
+<p id="unreadCount" class="muted"></p>
+<button class="secondary" onclick="exportData()" style="width:100%">Exporter mes données</button>
+</div>
+<div class="panel">
+<h2>À savoir</h2>
+<p class="muted">Les recherches et notifications sont conservées dans le navigateur de cet appareil. Pour les annonces réelles, une source autorisée doit être connectée. Le site seul ne peut pas surveiller Vinted toutes les 30 minutes.</p>
+</div>
+</section>
+</main>
+
+<nav>
+<button class="active" data-page="home">⌕<br>Recherches</button>
+<button data-page="notifications">♧<br>Notifications</button>
+<button data-page="profile">◉<br>Profil</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+function read(key,fallback){
+ try{
+  const v=localStorage.getItem(key);
+  return v===null?fallback:JSON.parse(v);
+ }catch(e){return fallback;}
+}
+function save(key,value){localStorage.setItem(key,JSON.stringify(value));}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function esc(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function split(v){return String(v||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);}
+function total(o){return Number(o.price||0)+Number(o.shipping||0)+Number(o.fees||0);}
+
+let searches=read("sdt_searches",[]);
+let notifications=read("sdt_notifications",[]);
+let previous=read("sdt_previous",[]);
+let offers=[];
+let selected=null;
+
+function matches(o,s){
+ const text=[o.title,o.brand,o.description,o.size,o.condition].join(" ").toLowerCase();
+ const words=split(s.keywords);
+ if(words.length && !(s.strict?words.every(w=>text.includes(w)):words.some(w=>text.includes(w))))return false;
+ if(s.brand&&!String(o.brand||"").toLowerCase().includes(s.brand.toLowerCase()))return false;
+ if(s.size&&!String(o.size||"").toLowerCase().includes(s.size.toLowerCase()))return false;
+ if(s.condition==="neuf"&&!/neuf/i.test(o.condition||""))return false;
+ if(s.condition==="tresbon"&&!/neuf|très bon|tres bon|excellent/i.test(o.condition||""))return false;
+ if(split(s.exclude).some(w=>text.includes(w)))return false;
+ if(s.budget!==""&&s.budget!==null&&s.budget!==undefined&&total(o)>Number(s.budget))return false;
+ return true;
+}
+
+$("searchForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ const s={
+  id:uid(),name:$("name").value.trim(),keywords:$("keywords").value.trim(),
+  brand:$("brand").value.trim(),size:$("size").value.trim(),
+  condition:$("condition").value,budget:$("budget").value,
+  exclude:$("exclude").value.trim(),strict:$("strict").checked
+ };
+ searches.push(s);
+ save("sdt_searches",searches);
+ this.reset();
+ selected=s.id;
+ renderSearches();
+ renderOffers();
+ renderStats();
+ $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function renderSearches(){
+ $("searchCount").textContent="("+searches.length+")";
+ if(!searches.length){
+  $("searchList").innerHTML='<p class="empty">Aucune recherche enregistrée.</p>';
+  return;
+ }
+ $("searchList").innerHTML=searches.map(s=>`
+ <article class="offer">
+ <h3>${esc(s.name)}</h3>
+ <p class="muted">${esc(s.keywords)}${s.brand?" · "+esc(s.brand):""}${s.size?" · Taille "+esc(s.size):""}</p>
+ ${s.budget!==""?`<span class="pill">Budget ${esc(s.budget)} €</span>`:""}
+ <div class="actions">
+ <button class="primary" onclick="chooseSearch('${s.id}')">Voir les offres</button>
+ <button class="secondary" onclick="deleteSearch('${s.id}')">Supprimer</button>
+ </div>
+ </article>`).join("");
+}
+function chooseSearch(id){
+ selected=id;
+ const s=searches.find(x=>x.id===id);
+ renderOffers();
+ $("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+ if(!offers.length){
+  $("sourceStatus").textContent="Recherche « "+(s?s.name:"")+" » sélectionnée. Aucune annonce réelle n'est chargée : une source autorisée doit être connectée.";
+ }
+}
+function deleteSearch(id){
+ searches=searches.filter(s=>s.id!==id);
+ if(selected===id)selected=null;
+ save("sdt_searches",searches);
+ renderSearches();renderOffers();renderStats();
+}
+function showAllOffers(){selected=null;renderOffers();$("resultsPanel").scrollIntoView({behavior:"smooth"});}
+
+function safeUrl(v){
+ try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)?esc(u.href):"#";}
+ catch(e){return "#";}
+}
+function renderOffers(){
+ const box=$("offerList");
+ if(!searches.length){
+  box.innerHTML='<p class="empty">Crée une recherche pour commencer.</p>';
+  return;
+ }
+ const list=offers.filter(o=>searches.some(s=>(!selected||s.id===selected)&&matches(o,s)));
+ list.sort((a,b)=>total(a)-total(b));
+ if(!list.length){
+  box.innerHTML='<p class="empty">Aucune annonce à afficher pour cette recherche. Tes critères sont enregistrés, mais aucune annonce réelle n’est encore connectée.</p>';
+  return;
+ }
+ box.innerHTML=list.map(o=>`
+ <article class="offer">
+ <h3>${esc(o.title||"Annonce streetwear")}</h3>
+ <p class="muted">${esc(o.brand||"Marque inconnue")} · Taille ${esc(o.size||"?")}</p>
+ <div class="price">${total(o).toFixed(2)} € au total</div>
+ <p class="muted">Article ${Number(o.price||0).toFixed(2)} € · Livraison ${Number(o.shipping||0).toFixed(2)} € · Frais ${Number(o.fees||0).toFixed(2)} €</p>
+ <span class="pill">${esc(o.condition||"État inconnu")}</span>
+ <div class="actions"><a class="btn primary" target="_blank" rel="noopener noreferrer" href="${safeUrl(o.url)}">Voir l'annonce ↗</a></div>
+ </article>`).join("");
+}
+function addNotification(type,title,url,detail,id){
+ if(notifications.some(n=>n.id===id))return;
+ notifications.unshift({id,type,title,url,detail,read:false,date:new Date().toISOString()});
+}
+function compareOffers(){
+ const now=[];
+ offers.forEach(o=>{
+  if(!o.url)return;
+  const id=String(o.id||o.url),price=total(o);
+  now.push({id,price});
+  const old=previous.find(x=>x.id===id);
+  if(!old&&searches.some(s=>matches(o,s)))
+   addNotification("Nouvelle annonce",o.title||"Nouvelle offre",o.url,"Prix total : "+price.toFixed(2)+" €",id+"-new");
+  else if(old&&price<old.price)
+   addNotification("Baisse de prix",o.title||"Annonce moins chère",o.url,old.price.toFixed(2)+" € → "+price.toFixed(2)+" €",id+"-"+price);
+ });
+ previous=now;
+ save("sdt_previous",previous);
+ save("sdt_notifications",notifications);
+ renderNotifications();
+}
+async function refreshOffers(){
+ $("sourceStatus").textContent="Chargement des données…";
+ try{
+  const response=await fetch("./offers.json?time="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  offers=Array.isArray(data.offers)?data.offers:[];
+  compareOffers();
+  $("sourceStatus").textContent=offers.length
+   ?offers.length+" annonce(s) reçue(s)."
+   :"Fichier accessible, mais aucune annonce n'est disponible.";
+  renderOffers();
+ }catch(e){
+  offers=[];
+  $("sourceStatus").textContent="Aucune source d'annonces connectée. Les recherches fonctionnent, mais les annonces réelles ne sont pas encore disponibles.";
+  renderOffers();
+ }
+}
+function renderNotifications(){
+ const box=$("notificationList"),unread=notifications.filter(n=>!n.read).length;
+ $("badge").textContent=unread?"("+unread+")":"";
+ $("unreadCount").textContent=unread+" notification(s) non lue(s)";
+ if(!notifications.length){
+  box.innerHTML='<p class="empty">Aucune notification pour le moment.</p>';
+  renderStats();return;
+ }
+ box.innerHTML=notifications.map(n=>`
+ <article class="notice ${n.read?"":"unread"}">
+ <span class="pill">${esc(n.type)}</span>
+ <h3>${esc(n.title)}</h3>
+ <p>${esc(n.detail)}</p>
+ <p class="muted">${new Date(n.date).toLocaleString("fr-FR")}</p>
+ <div class="actions">
+ ${n.url?`<a class="btn primary" target="_blank" rel="noopener noreferrer" href="${safeUrl(n.url)}">Voir l'annonce</a>`:""}
+ ${!n.read?`<button class="secondary" onclick="markRead('${n.id}')">Marquer comme lu</button>`:""}
+ </div></article>`).join("");
+ renderStats();
+}
+function markRead(id){
+ notifications=notifications.map(n=>n.id===id?{...n,read:true}:n);
+ save("sdt_notifications",notifications);renderNotifications();
+}
+function markAllRead(){
+ notifications=notifications.map(n=>({...n,read:true}));
+ save("sdt_notifications",notifications);renderNotifications();
+}
+function clearNotifications(){
+ if(!confirm("Effacer toutes les notifications ?"))return;
+ notifications=[];save("sdt_notifications",notifications);renderNotifications();
+}
+function saveProfile(){
+ save("sdt_profile",{username:$("username").value,budget:$("defaultBudget").value});
+ alert("Profil enregistré sur cet appareil.");
+}
+function renderStats(){
+ $("stats").textContent=searches.length+" recherche(s) · "+notifications.length+" notification(s)";
+}
+function exportData(){
+ const blob=new Blob([JSON.stringify({searches,notifications},null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="streetwear-deal-tracker.json";a.click();
+ URL.revokeObjectURL(url);
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===b.dataset.page));
+ if(b.dataset.page==="notifications")renderNotifications();
+}));
+const profile=read("sdt_profile",{});
+$("username").value=profile.username||"";
+$("defaultBudget").value=profile.budget||"";
+renderSearches();renderNotifications();renderOffers();renderStats();
+refreshOffers();
+</script>
+</body>
+</html>
